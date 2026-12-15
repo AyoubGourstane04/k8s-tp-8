@@ -2,7 +2,7 @@ api:
   replicas: 1
   image:
     repository: ghcr.io/ayoubgourstane04/ensah-api
-    tag: "74d29fb56f09e42fd5fc66eeb8b37d14206918dc"
+    tag: "2dbb07db2d330fcc2e602c4c319a4b36eafd81cf"
     pullPolicy: IfNotPresent
   resources:
     requests:
