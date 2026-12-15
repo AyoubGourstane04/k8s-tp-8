@@ -1,0 +1,20 @@
+api:
+  replicas: 3
+
+  resources:
+    requests:
+      cpu: 200m
+      memory: 256Mi
+    limits:
+      cpu: 1000m
+      memory: 512Mi
+      
+frontend:
+  replicas: 1
+  containerPort: 8080
+
+postgres:
+  storage: 5Gi
+
+security:
+  enabled: true

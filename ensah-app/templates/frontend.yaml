@@ -1,0 +1,194 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: frontend-config
+  namespace: {{ .Release.Namespace }}
+data:
+  index.html: |
+    <!DOCTYPE html>
+    <html lang="fr">
+    <head>
+      <meta charset="UTF-8">
+      <title>ENSAH Kubernetes</title>
+      <style>
+        body {
+          font-family: Arial, sans-serif;
+          max-width: 700px;
+          margin: 80px auto;
+          text-align: center;
+          background: #f4f4f4;
+        }
+        button {
+          padding: 12px 24px;
+          cursor: pointer;
+        }
+        pre {
+          background: white;
+          padding: 20px;
+        }
+      </style>
+    </head>
+    <body>
+      <h1>ENSAH - GL5 - Kubernetes</h1>
+
+      <h2>Environnement : {{ .Release.Namespace }}</h2>
+
+      <button onclick="loadVisits()">
+        Actualiser les visites
+      </button>
+
+      <pre id="result">Chargement...</pre>
+
+      <script>
+        async function loadVisits() {
+          try {
+            const response = await fetch('/api/visites');
+
+            if (!response.ok) {
+              throw new Error('HTTP ' + response.status);
+            }
+
+            const data = await response.json();
+
+            document.getElementById('result').textContent =
+              JSON.stringify(data, null, 2);
+
+          } catch (error) {
+            document.getElementById('result').textContent =
+              error.message;
+          }
+        }
+
+        loadVisits();
+      </script>
+    </body>
+    </html>
+
+  nginx.conf: |
+    worker_processes auto;
+    pid /tmp/nginx.pid;
+
+    events {
+      worker_connections 1024;
+    }
+
+    http {
+      include /etc/nginx/mime.types;
+
+      access_log /dev/stdout;
+      error_log /dev/stderr;
+
+      client_body_temp_path /tmp/client_body;
+      proxy_temp_path /tmp/proxy;
+      fastcgi_temp_path /tmp/fastcgi;
+      uwsgi_temp_path /tmp/uwsgi;
+      scgi_temp_path /tmp/scgi;
+
+      server {
+        listen 8080;
+        root /usr/share/nginx/html;
+        index index.html;
+
+        location / {
+          try_files $uri $uri/ =404;
+        }
+      }
+    }
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-frontend
+  namespace: {{ .Release.Namespace }}
+spec:
+  replicas: {{ .Values.frontend.replicas }}
+
+  selector:
+    matchLabels:
+      app: frontend
+      release: {{ .Release.Name }}
+
+  template:
+    metadata:
+      labels:
+        app: frontend
+        release: {{ .Release.Name }}
+
+    spec:
+      {{- if .Values.security.enabled }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101
+        runAsGroup: 101
+        fsGroup: 101
+        seccompProfile:
+          type: RuntimeDefault
+      {{- end }}
+
+      containers:
+        - name: frontend
+
+          image: "{{ .Values.frontend.image.repository }}:{{ .Values.frontend.image.tag }}"
+
+          imagePullPolicy: {{ .Values.frontend.image.pullPolicy }}
+
+          ports:
+            - containerPort: {{ .Values.frontend.containerPort }}
+
+          {{- if .Values.security.enabled }}
+          command:
+            - nginx
+            - -c
+            - /etc/nginx/custom-nginx.conf
+            - -g
+            - "daemon off;"
+
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          {{- end }}
+
+          volumeMounts:
+            - name: frontend-config
+              mountPath: /usr/share/nginx/html/index.html
+              subPath: index.html
+
+            {{- if .Values.security.enabled }}
+            - name: frontend-config
+              mountPath: /etc/nginx/custom-nginx.conf
+              subPath: nginx.conf
+
+            - name: tmp
+              mountPath: /tmp
+            {{- end }}
+
+      volumes:
+        - name: frontend-config
+          configMap:
+            name: frontend-config
+
+        {{- if .Values.security.enabled }}
+        - name: tmp
+          emptyDir: {}
+        {{- end }}
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: {{ .Release.Namespace }}
+spec:
+  selector:
+    app: frontend
+    release: {{ .Release.Name }}
+
+  ports:
+    - port: {{ .Values.frontend.port }}
+      targetPort: {{ .Values.frontend.containerPort }}
+
+  type: ClusterIP
