@@ -9,7 +9,7 @@ spec:
   project: default
 
   source:
-    repoURL: https://github.com/AyoubGourstane04/TP8-Kubernetes.git
+    repoURL: https://github.com/AyoubGourstane04/k8s-tp-8.git
     targetRevision: main
     path: ensah-app
 
