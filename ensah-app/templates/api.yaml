@@ -54,8 +54,7 @@ spec:
           readinessProbe:
             httpGet:
               path: /api/health
-              # port: {{ .Values.api.port }}
-              port: 9999
+              port: {{ .Values.api.port }}
             periodSeconds: 5
 
           livenessProbe:
