@@ -1,6 +1,11 @@
 api:
   replicas: 3
 
+  image:
+    repository: ghcr.io/ayoubgourstane04/ensah-api
+    tag: "0ab38f85be2f1e6b1aad5d12df0190071363a6d7"
+    pullPolicy: IfNotPresent
+
   resources:
     requests:
       cpu: 200m
@@ -8,7 +13,7 @@ api:
     limits:
       cpu: 1000m
       memory: 512Mi
-      
+
 frontend:
   replicas: 1
   containerPort: 8080
